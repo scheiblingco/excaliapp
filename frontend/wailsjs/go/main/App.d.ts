@@ -10,4 +10,6 @@ export function Greet(arg1:string):Promise<string>;
 
 export function ListFiles():Promise<Array<main.ExcalidrawFile>>;
 
+export function Quit():Promise<void>;
+
 export function SaveFile(arg1:main.ExcalidrawFile):Promise<void>;

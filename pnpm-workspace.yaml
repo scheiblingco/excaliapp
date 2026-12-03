@@ -1,0 +1,12 @@
+# Patched versions of transitive deps that upstream packages pin exactly
+overrides:
+  nanoid@<3.3.8: ^3.3.8
+  nanoid@>=4 <5.0.9: ^5.0.9
+  lodash-es: ^4.18.0
+  postcss-selector-parser@<6.1.5: ^6.1.5
+
+# Packages allowed to run install scripts (they fetch/verify native binaries)
+onlyBuiltDependencies:
+  - '@swc/core'
+  - esbuild
+  - workerd

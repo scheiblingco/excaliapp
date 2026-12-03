@@ -47,7 +47,7 @@ class UserdataStorage implements StorageBackend {
   public listFiles = async (userId?: string): Promise<Record<string, ExcalidrawFile>> => {
     const files = await FSYS.ListFiles();
 
-    let out = files.map((file: FSYSTYPES.main.ExcalidrawFile) => (
+    const out = files.map((file: FSYSTYPES.main.ExcalidrawFile) => (
       file as ExcalidrawFile
     ));
 
@@ -228,7 +228,7 @@ class ApiStorage implements StorageBackend {
   public async saveFile(request: SaveFileRequest): Promise<ExcalidrawFile> {
     const now = new Date().toISOString();
 
-    let newFile: ExcalidrawFile = {
+    const newFile: ExcalidrawFile = {
       id: request.id,
       name: request.name,
       data: request.data,

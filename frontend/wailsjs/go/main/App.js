@@ -18,6 +18,10 @@ export function ListFiles() {
   return window['go']['main']['App']['ListFiles']();
 }
 
+export function Quit() {
+  return window['go']['main']['App']['Quit']();
+}
+
 export function SaveFile(arg1) {
   return window['go']['main']['App']['SaveFile'](arg1);
 }

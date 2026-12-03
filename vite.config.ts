@@ -9,14 +9,14 @@ export default defineConfig(({ mode }) => ({
     host: "::",
     port: 8080,
   },
-  envDir: path.resolve(__dirname),
+  envDir: path.resolve(import.meta.dirname),
   plugins: [
     react(),
     (mode === "cloudflare" || mode === "development") && cloudflare(),
   ].filter(Boolean),
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
 }));

@@ -69,7 +69,7 @@ export default {
         return new Response("Unauthorized", { status: 401 });
       }
 
-      const userData: any = await userinfo.json();
+      const userData = await userinfo.json<{ email?: string }>();
 
       if (!userData.email) {
         return Response.json({
@@ -109,7 +109,7 @@ export default {
       }
 
       if (request.method === "GET" && url.pathname.startsWith("/api/drawings/")) {
-        let pathParts = url.pathname.split("/");
+        const pathParts = url.pathname.split("/");
         let fileId = pathParts.pop();
         if (!fileId || fileId === "" || fileId === "undefined") {
           fileId = pathParts.pop();
@@ -212,7 +212,7 @@ export default {
       }
 
       if (request.method === "DELETE" && url.pathname.startsWith("/api/drawings/")) {
-        let pathParts = url.pathname.split("/");
+        const pathParts = url.pathname.split("/");
         let fileId = pathParts.pop();
         if (!fileId || fileId === "" || fileId === "undefined") {
           fileId = pathParts.pop();

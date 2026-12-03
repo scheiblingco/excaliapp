@@ -12,6 +12,7 @@ env:
 
 permissions:
   contents: write
+  id-token: write  # OIDC token for OSSign trusted signing (no signing secrets needed)
 
 jobs:
   build:
@@ -36,31 +37,31 @@ jobs:
     runs-on: ${{ matrix.build.os }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
       
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6  # version comes from packageManager in package.json
+
       - name: Setup node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
+          cache: 'pnpm'
       
-      - name: Setup Node Cache
-        uses: actions/cache@v4
+      - name: Setup OSSign (trusted signing)
+        if: matrix.build.platform == 'windows/amd64' && startsWith(github.ref, 'refs/tags/')
+        uses: ossign/ossign@65e079a3e080a7bf5b6efc46c69575a81b24c86b  # 1.4.2
         with:
-          key: ${{ github.job }}-${{ hashFiles('**/package-lock.json') }}
-          path: node_modules
-      
-      - name: Setup OSSign
-        uses: ossign/actions/setup-ossign@main
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          installOnly: true
+          trustedSigning: true
+          trustedSigningKey: evcode
       
       - name: Install and build
         run: |
-          npm i -g bun
-          bun install
-          bun run build:wails
+          pnpm install --frozen-lockfile
+          pnpm run build:wails
 
       - name: Build wails
         uses: dAppServer/wails-build-action@main
@@ -70,10 +71,10 @@ jobs:
           build-platform: ${{ matrix.build.platform }}
           package: false
           nsis: ${{ matrix.build.platform == 'windows/amd64' }}
-          go-version: '1.24.2'
+          go-version: '1.26'
       
       - name: Save artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         # Only of not a tag
         if: startsWith(github.ref, 'refs/heads/')
         with:
@@ -82,8 +83,6 @@ jobs:
       
       - name: Build fully signed NSIS installer
         if: matrix.build.platform == 'windows/amd64' && startsWith(github.ref, 'refs/tags/')
-        env:
-          OSSIGN_CONFIG: ${{ secrets.OSSIGN_CONFIG }}
         run: |
           $ProgressPreference = 'SilentlyContinue'
           Invoke-WebRequest https://deac-riga.dl.sourceforge.net/project/nsis/NSIS%203/3.10/nsis-3.10-setup.exe?viasf=1 -OutFile .\nsis-3.10-setup.exe
@@ -108,15 +107,28 @@ jobs:
 
           ls .\build\bin\
 
-          ossign.exe -t pecoff build\bin\excaliapp.exe -o build\bin\excaliapp.exe
+          # Native exit codes don't fail a PowerShell step on their own, so check each one
+          function Sign-And-Verify($file) {
+              ossign.exe -t pecoff $file -o $file
+              if ($LASTEXITCODE -ne 0) { Write-Error "Signing $file failed"; exit 1 }
+              # verify exits 1 on a broken signature, 2 if signed with a test-mode certificate
+              ossign.exe verify $file
+              if ($LASTEXITCODE -ne 0) { Write-Error "Verifying $file failed (exit $LASTEXITCODE)"; exit 1 }
+          }
+
+          Sign-And-Verify build\bin\excaliapp.exe
+
+          makensis.exe "-DARG_WAILS_AMD64_BINARY=..\..\bin\excaliapp.exe" ".\build\windows\installer\project.nsi"
+          if ($LASTEXITCODE -ne 0) { Write-Error "makensis failed"; exit 1 }
+
+          # Sign the installer too, so SmartScreen sees a signed download
+          Sign-And-Verify build\bin\excaliapp-amd64-installer.exe
 
           ls .\build\bin\
-
-          makensis.exe "-DARG_WAILS_AMD64_BINARY=..\..\bin\excaliapp.exe" ".\build\windows\installer\project.nsi"          
       
 
       - name: Create release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: build/bin/*

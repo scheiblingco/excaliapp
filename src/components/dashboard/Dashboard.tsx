@@ -42,12 +42,6 @@ export function Dashboard({ onOpenEditor, onLogout, storageService }: DashboardP
 
   const auth = useAuth();
 
-  useEffect(() => {
-    loadFiles();
-    setUser(auth.user || null);
-  }, [ auth.isAuthenticated, auth.isLoading ]);
-
-
   const loadFiles = async () => {
     try {
       setIsLoading(true);
@@ -63,6 +57,11 @@ export function Dashboard({ onOpenEditor, onLogout, storageService }: DashboardP
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    loadFiles();
+    setUser(auth.user || null);
+  }, [ auth.isAuthenticated, auth.isLoading ]);
 
   const handleLogout = async () => {
     try {

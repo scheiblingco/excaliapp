@@ -17,6 +17,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 //go:embed all:dist
@@ -171,6 +172,11 @@ type ExcalidrawFile struct {
 	UpdatedAt string `json:"updatedAt"`
 	IsPublic  bool   `json:"isPublic"`
 	InStorage string `json:"inStorage"`
+}
+
+func (a *App) Quit() {
+	// Quit the application
+	runtime.Quit(a.ctx)
 }
 
 func (a *App) ListFiles() ([]ExcalidrawFile, error) {

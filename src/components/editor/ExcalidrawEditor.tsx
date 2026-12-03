@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Excalidraw, MainMenu, WelcomeScreen } from '@excalidraw/excalidraw';
 import "@excalidraw/excalidraw/index.css";
 import { ArrowLeft, Save, Share2, Download, FileText, Settings } from 'lucide-react';
@@ -18,7 +18,6 @@ import {
 import { type Storage, type ExcalidrawFile } from '@/services/storage.service';
 import { useToast } from '@/hooks/use-toast';
 import { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
-import { set } from 'date-fns';
 import { useAuth } from 'react-oidc-context';
 
 interface ExcalidrawEditorProps {
@@ -26,9 +25,10 @@ interface ExcalidrawEditorProps {
   onBack: () => void;
   storageService: Storage
   userId?: string;
+  setHandleSave?: (handleSave: ((showToast?: boolean) => Promise<void>) | null) => void;
 }
 
-export function ExcalidrawEditor({ fileId, onBack, storageService, userId }: ExcalidrawEditorProps) {
+export function ExcalidrawEditor({ fileId, onBack, storageService, userId, setHandleSave }: ExcalidrawEditorProps) {
   const [excalidrawAPI, setExcalidrawAPI] = useState<ExcalidrawImperativeAPI | null>(null);
   const [currentFile, setCurrentFile] = useState<ExcalidrawFile | null>(null);
   const [fileName, setFileName] = useState('Untitled Drawing');
@@ -37,24 +37,6 @@ export function ExcalidrawEditor({ fileId, onBack, storageService, userId }: Exc
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const { toast } = useToast();
-
-  // Load file if fileId is provided
-  useEffect(() => {
-    if (fileId && excalidrawAPI) {
-      loadFile();
-    }
-  }, [fileId, excalidrawAPI]);
-
-  // Auto-save every 30 seconds if there are changes
-  useEffect(() => {
-    if (hasUnsavedChanges && currentFile) {
-      const autoSaveInterval = setInterval(() => {
-        handleSave(false); // Silent save
-      }, 30000);
-
-      return () => clearInterval(autoSaveInterval);
-    }
-  }, [hasUnsavedChanges, currentFile]);
 
   const loadFile = async () => {
     if (!fileId) return;
@@ -144,6 +126,37 @@ export function ExcalidrawEditor({ fileId, onBack, storageService, userId }: Exc
     }
   
   };
+
+  // Always points at the latest handleSave, so timers and the parent never call a stale closure
+  const handleSaveRef = useRef(handleSave);
+  useEffect(() => {
+    handleSaveRef.current = handleSave;
+  });
+
+  // Expose a stable save function to the parent (used to save before quitting the desktop app)
+  useEffect(() => {
+    if (!setHandleSave) return;
+    setHandleSave((showToast?: boolean) => handleSaveRef.current(showToast));
+    return () => setHandleSave(null);
+  }, [setHandleSave]);
+
+  // Load file if fileId is provided
+  useEffect(() => {
+    if (fileId && excalidrawAPI) {
+      loadFile();
+    }
+  }, [fileId, excalidrawAPI]);
+
+  // Auto-save every 30 seconds if there are changes
+  useEffect(() => {
+    if (hasUnsavedChanges && currentFile) {
+      const autoSaveInterval = setInterval(() => {
+        handleSaveRef.current(false); // Silent save
+      }, 30000);
+
+      return () => clearInterval(autoSaveInterval);
+    }
+  }, [hasUnsavedChanges, currentFile]);
 
     const getOut = async () => {
       if (hasUnsavedChanges) {

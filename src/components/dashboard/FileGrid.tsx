@@ -12,7 +12,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { type ExcalidrawFile } from '@/services/storage.service';
-import { time } from 'console';
 
 interface FileGridProps {
   files: ExcalidrawFile[];
@@ -30,9 +29,12 @@ export function FileGrid({
   onDuplicateFile 
 }: FileGridProps) {
   const formatFileDate = (dateString: string) => {
-    const date2 = new Date(Date.parse(dateString));
-    date2.setHours(date2.getHours() + 2);
-    return formatDistanceToNow(new Date(date2), { addSuffix: true  });
+    // D1/SQLite CURRENT_TIMESTAMP is UTC without a zone ("YYYY-MM-DD HH:MM:SS"), which JS would parse
+    // as local time; desktop (RFC3339) and browser (toISOString) timestamps already carry a zone.
+    const isZoneless = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(dateString);
+    const date = new Date(isZoneless ? dateString.replace(' ', 'T') + 'Z' : dateString);
+    if (isNaN(date.getTime())) return 'at an unknown time';
+    return formatDistanceToNow(date, { addSuffix: true });
   };
 
   const getFileThumbnail = (file: ExcalidrawFile) => {

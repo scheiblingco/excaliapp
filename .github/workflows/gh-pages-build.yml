@@ -20,24 +20,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6  # version comes from packageManager in package.json
+
       - name: Setup Node.js environment
-        uses: actions/setup-node@v4.3.0
+        uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: 'pnpm'
 
       - name: Build
         run: |
-          npm install -g bun
-          bun install
-          bun run build:browser
+          pnpm install --frozen-lockfile
+          pnpm run build:browser
           
       - name: Upload GitHub Pages artifact
-        uses: actions/upload-pages-artifact@v3.0.1
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist/
           retention-days: 3
@@ -51,4 +54,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

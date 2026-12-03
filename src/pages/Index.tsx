@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { LoginPage } from '@/components/auth/LoginPage';
 import { Dashboard } from '@/components/dashboard/Dashboard';
 import { ExcalidrawEditor } from '@/components/editor/ExcalidrawEditor';
@@ -6,10 +6,18 @@ import { useAuth } from 'react-oidc-context';
 import { StorageService } from '@/services/storage.service';
 import { useLocalStorage } from 'usehooks-ts';
 
+import * as FSYS from '../../frontend/wailsjs/go/main/App'
+
+
 type AppState = '' | 'dashboard' | 'editor';
 
 const Index = () => {
   const [appState, setAppStateVar] = useState<AppState>('');
+  // Save function registered by the editor while it is mounted (a ref, so registering doesn't re-render)
+  const handleSaveRef = useRef<((showToast?: boolean) => Promise<void>) | null>(null);
+  const setHandleSave = useCallback((fn: ((showToast?: boolean) => Promise<void>) | null) => {
+    handleSaveRef.current = fn;
+  }, []);
   
   const [currentFileId, setCurrentFileId] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
@@ -58,7 +66,13 @@ const Index = () => {
     checkAuth();
   }, [ auth.isLoading, auth.isAuthenticated, locallyLoggedIn ]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (import.meta.env.MODE === 'wails') {
+      if (appState === 'editor' && handleSaveRef.current) {
+        await handleSaveRef.current(false);
+      }
+      await FSYS.Quit();
+    }
     setAppState('');
     setLocallyLoggedIn(false);
     if (auth.isAuthenticated) {
@@ -105,6 +119,7 @@ const Index = () => {
           onBack={handleBackToDashboard}
           storageService={storageService}
           userId={auth.user?.profile.email}
+          setHandleSave={setHandleSave}
         />
       );
     
