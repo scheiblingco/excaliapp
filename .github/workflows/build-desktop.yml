@@ -70,7 +70,7 @@ jobs:
         with:
           trustedSigning: true
           trustedSigningKey: evcode
-          signatureType: pecoff
+          fileType: pecoff
           inputFile: build/bin/excaliapp.exe
 
 
@@ -92,7 +92,7 @@ jobs:
         with:
           trustedSigning: true
           trustedSigningKey: evcode
-          signatureType: msi
+          fileType: msi
           inputFiles: |
             build/bin/excaliapp*.msi
 
