@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    excaliapp Windows Installer (WiX v6)
+
+    Dual-purpose package: installs either for the current user (no admin rights,
+    %LocalAppData%\Programs\excaliapp) or for all users (%ProgramFiles%\excaliapp).
+
+    Interactive: administrators choose the scope in the UI (current user preselected,
+    or all users when ALLUSERS=1 is passed); standard users get a per-user install.
+    Silent:
+        msiexec /i excaliapp.msi /qn                (current user, no elevation needed)
+        msiexec /i excaliapp.msi /qn ALLUSERS=1     (all users, run elevated)
+    Optional: DESKTOPSHORTCUT=0 skips the desktop shortcut, INSTALLFOLDER=<path> overrides
+    the install folder.
+
+    Variables (supplied by installer.wixproj, see build-msi.ps1):
+        Version     - product version, numeric x.y.z
+        BinaryPath  - path to the Wails-built excaliapp.exe
+        IconPath    - path to the application icon (.ico)
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+      Name="excaliapp"
+      Manufacturer="Scheibling Consulting AB"
+      Version="$(var.Version)"
+      UpgradeCode="7D3C1E52-9A4B-4F6E-B8D1-2C5A0E9F4B37"
+      Scope="perUserOrMachine">
+
+    <SummaryInformation Description="excaliapp - Excalidraw desktop app" />
+
+    <MajorUpgrade
+        Schedule="afterInstallInitialize"
+        DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Add/Remove Programs -->
+    <Icon Id="AppIcon" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <!-- Public so it can be set on the msiexec command line -->
+    <Property Id="DESKTOPSHORTCUT" Value="1" />
+
+    <Feature Id="Complete" Title="excaliapp" Level="1">
+      <ComponentGroupRef Id="AppComponents" />
+    </Feature>
+
+    <UIRef Id="ExcaliappUI" />
+  </Package>
+
+  <!-- =========================================================================
+       Directory layout. With ALLUSERS=2 + MSIINSTALLPERUSER=1 Windows redirects
+       ProgramFiles64Folder to %LocalAppData%\Programs, and the Start menu and
+       desktop folders follow the chosen scope.
+  ========================================================================== -->
+  <Fragment>
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="excaliapp" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+  </Fragment>
+
+  <!-- =========================================================================
+       Components
+  ========================================================================== -->
+  <Fragment>
+    <ComponentGroup Id="AppComponents">
+      <Component Id="AppExe" Directory="INSTALLFOLDER">
+        <File Id="AppExe" Source="$(var.BinaryPath)" Name="excaliapp.exe" KeyPath="yes" />
+      </Component>
+
+      <!-- Shortcuts use an HKMU key path: HKLM for all-users installs, HKCU for per-user -->
+      <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder">
+        <Shortcut Id="StartMenuShortcut"
+                  Name="excaliapp"
+                  Description="Excalidraw desktop app"
+                  Target="[INSTALLFOLDER]excaliapp.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="AppIcon" />
+        <RegistryValue Root="HKMU" Key="Software\Scheibling Consulting AB\excaliapp"
+                       Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+
+      <Component Id="DesktopShortcut" Directory="DesktopFolder" Condition="DESKTOPSHORTCUT = 1">
+        <Shortcut Id="DesktopShortcut"
+                  Name="excaliapp"
+                  Description="Excalidraw desktop app"
+                  Target="[INSTALLFOLDER]excaliapp.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="AppIcon" />
+        <RegistryValue Root="HKMU" Key="Software\Scheibling Consulting AB\excaliapp"
+                       Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+
+  <!-- =========================================================================
+       UI: Welcome -> Install scope (admins only) -> Install folder -> Install,
+       with an optional "Launch excaliapp" checkbox at the end. Based on the
+       WixUI_InstallDir and WixUI_Advanced dialog sets, without a license page.
+  ========================================================================== -->
+  <Fragment>
+    <!-- Both scopes are offered by InstallScopeDlg -->
+    <WixVariable Id="WixUISupportPerUser" Value="1" />
+    <WixVariable Id="WixUISupportPerMachine" Value="1" />
+
+    <!-- Default folders per scope, shown in the folder dialog after the scope choice -->
+    <SetProperty Id="ExcaliappPerUserFolder" Value="[LocalAppDataFolder]Programs\excaliapp\" Before="CostFinalize" Sequence="ui" />
+    <SetProperty Id="ExcaliappPerMachineFolder" Value="[%ProgramW6432]\excaliapp\" Before="CostFinalize" Sequence="ui" />
+
+    <!-- Scope="perUserOrMachine" defaults to per-user (ALLUSERS=2, MSIINSTALLPERUSER=1);
+         pre-select all users when ALLUSERS=1 was passed and the user is an admin -->
+    <Property Id="WixAppFolder" Value="WixPerUserFolder" />
+    <SetProperty Id="WixAppFolder" Value="WixPerMachineFolder" Before="CostFinalize" Sequence="ui"
+                 Condition='ALLUSERS = 1 AND Privileged' />
+
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch excaliapp" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[#AppExe]" />
+    <CustomAction Id="LaunchApplication" DllEntry="WixShellExec" Impersonate="yes" BinaryRef="Wix4UtilCA_X64" />
+
+    <UI Id="ExcaliappUI">
+      <UIRef Id="WixUI_Common" />
+
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Tahoma" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Tahoma" Size="9" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+
+      <DialogRef Id="BrowseDlg" />
+      <DialogRef Id="DiskCostDlg" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="InstallScopeDlg" />
+
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication" Order="1"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallScopeDlg" Condition="NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Condition="Installed AND PATCH" />
+
+      <!-- Scope: per-user sets MSIINSTALLPERUSER=1, all-users clears it. ALLUSERS is reset to 2
+           so the dialog choice wins over an ALLUSERS=1 passed on the command line. -->
+      <Publish Dialog="InstallScopeDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" />
+      <Publish Dialog="InstallScopeDlg" Control="Next" Property="WixAppFolder" Value="WixPerUserFolder" Order="1" Condition="NOT Privileged" />
+      <Publish Dialog="InstallScopeDlg" Control="Next" Property="ALLUSERS" Value="2" Order="1" />
+      <Publish Dialog="InstallScopeDlg" Control="Next" Property="MSIINSTALLPERUSER" Value="1" Order="2" Condition='WixAppFolder = "WixPerUserFolder"' />
+      <Publish Dialog="InstallScopeDlg" Control="Next" Property="MSIINSTALLPERUSER" Value="{}" Order="3" Condition='WixAppFolder = "WixPerMachineFolder"' />
+      <Publish Dialog="InstallScopeDlg" Control="Next" Property="INSTALLFOLDER" Value="[ExcaliappPerUserFolder]" Order="4" Condition='WixAppFolder = "WixPerUserFolder"' />
+      <Publish Dialog="InstallScopeDlg" Control="Next" Property="INSTALLFOLDER" Value="[ExcaliappPerMachineFolder]" Order="5" Condition='WixAppFolder = "WixPerMachineFolder"' />
+      <Publish Dialog="InstallScopeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="6" />
+
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="InstallScopeDlg" />
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="CheckTargetPath" Value="[WIXUI_INSTALLDIR]" Order="1" />
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="3" />
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="4" />
+      <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Property="_BrowseProperty" Value="[WIXUI_INSTALLDIR]" Order="1" />
+      <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Event="SpawnDialog" Value="BrowseDlg" Order="2" />
+
+      <Publish Dialog="BrowseDlg" Control="OK" Event="CheckTargetPath" Value="[_BrowseProperty]" Order="1" />
+      <Publish Dialog="BrowseDlg" Control="OK" Event="SetTargetPath" Value="[_BrowseProperty]" Order="3" />
+      <Publish Dialog="BrowseDlg" Control="OK" Event="EndDialog" Value="Return" Order="4" />
+
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="InstallDirDlg" Order="1" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" Condition="Installed AND NOT PATCH" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2" Condition="Installed AND PATCH" />
+
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+    </UI>
+  </Fragment>
+</Wix>

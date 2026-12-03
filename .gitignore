@@ -33,7 +33,8 @@ wrangler.jsonc
 wrangler.toml
 
 build/bin
-build/windows/installer/tmp
+installer/bin
+installer/obj
 
 
 .secrets

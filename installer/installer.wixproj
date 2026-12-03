@@ -1,0 +1,14 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <PropertyGroup>
+    <Platform>x64</Platform>
+    <OutputName>excaliapp</OutputName>
+    <!-- ICE57 assumes a package is either per-user or per-machine; this dual-purpose package uses
+         HKMU key paths on purpose, which resolve to HKCU or HKLM with the chosen install scope -->
+    <SuppressIces>ICE57</SuppressIces>
+    <DefineConstants>Version=$(ExcaliappVersion);BinaryPath=$(ExcaliappBinaryPath);IconPath=$(ExcaliappIconPath)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="6.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="6.0.2" />
+  </ItemGroup>
+</Project>

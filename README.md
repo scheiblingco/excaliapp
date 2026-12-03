@@ -29,6 +29,28 @@ pnpm run dev --mode=cloudflare
 ```
 
 
+## Desktop Mode
+A native desktop app built with Wails that stores drawings in the user's app data folder (`%APPDATA%\excaliapp` on Windows).
+
+```bash
+pnpm install
+wails dev
+```
+
+### Windows installer
+Releases include an MSI that installs either for the current user (no admin rights) or for all users. To build it on Windows (requires the .NET SDK):
+
+```powershell
+wails build -platform windows/amd64
+.\installer\build-msi.ps1 -Version 0.4.0
+```
+
+```powershell
+msiexec /i excaliapp-0.4.0-x64.msi                 # current user (default), %LocalAppData%\Programs\excaliapp
+msiexec /i excaliapp-0.4.0-x64.msi ALLUSERS=1      # all users (elevated), %ProgramFiles%\excaliapp
+# Add /qn for a silent install; DESKTOPSHORTCUT=0 skips the desktop shortcut
+```
+
 ## Screenshots
 ![Overview](image.png)
 ![Editor](image-1.png)

@@ -50,14 +50,6 @@ jobs:
           node-version: '22'
           cache: 'pnpm'
       
-      - name: Setup OSSign (trusted signing)
-        if: matrix.build.platform == 'windows/amd64' && startsWith(github.ref, 'refs/tags/')
-        uses: ossign/ossign@65e079a3e080a7bf5b6efc46c69575a81b24c86b  # 1.4.2
-        with:
-          installOnly: true
-          trustedSigning: true
-          trustedSigningKey: evcode
-      
       - name: Install and build
         run: |
           pnpm install --frozen-lockfile
@@ -70,62 +62,47 @@ jobs:
           build-name: ${{ matrix.build.name }}${{ matrix.build.exesuffix }}
           build-platform: ${{ matrix.build.platform }}
           package: false
-          nsis: ${{ matrix.build.platform == 'windows/amd64' }}
           go-version: '1.26'
-      
+
+      - name: Setup OSSign (trusted signing)
+        if: matrix.build.platform == 'windows/amd64' && startsWith(github.ref, 'refs/tags/')
+        uses: ossign/ossign@65e079a3e080a7bf5b6efc46c69575a81b24c86b  # 1.4.2
+        with:
+          trustedSigning: true
+          trustedSigningKey: evcode
+          signatureType: pecoff
+          inputFile: build/bin/excaliapp.exe
+
+
+      - name: Build MSI installer
+        if: matrix.build.platform == 'windows/amd64'
+        shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          # MSI versions must be numeric: tags (e.g. 0.4.0) are used as-is, branch builds get 0.0.<run>
+          $version = if ($env:REF_TYPE -eq 'tag') { $env:REF_NAME } else { "0.0.$env:RUN_NUMBER" }
+          ./installer/build-msi.ps1 -Version $version -BinaryPath build\bin\excaliapp.exe -OutputDir build\bin
+
+      - name: Setup OSSign (trusted signing)
+        if: matrix.build.platform == 'windows/amd64' && startsWith(github.ref, 'refs/tags/')
+        uses: ossign/ossign@65e079a3e080a7bf5b6efc46c69575a81b24c86b  # 1.4.2
+        with:
+          trustedSigning: true
+          trustedSigningKey: evcode
+          signatureType: msi
+          inputFiles: |
+            build/bin/excaliapp*.msi
+
       - name: Save artifacts
         uses: actions/upload-artifact@v7
-        # Only of not a tag
+        # Only if not a tag
         if: startsWith(github.ref, 'refs/heads/')
         with:
           name: ${{ matrix.build.os }}-artifacts
           path: build/bin/
-      
-      - name: Build fully signed NSIS installer
-        if: matrix.build.platform == 'windows/amd64' && startsWith(github.ref, 'refs/tags/')
-        run: |
-          $ProgressPreference = 'SilentlyContinue'
-          Invoke-WebRequest https://deac-riga.dl.sourceforge.net/project/nsis/NSIS%203/3.10/nsis-3.10-setup.exe?viasf=1 -OutFile .\nsis-3.10-setup.exe
-          $process = Start-Process ".\nsis-3.10-setup.exe" -ArgumentList "/S" -Wait -PassThru
-          $exitCode = $process.ExitCode
-          if ($exitCode -eq 0) {
-              Write-Host "Installer ran successfully."
-          } else {
-              Write-Host "Installer failed with exit code $exitCode."
-              exit $exitCode
-          }
-
-          echo "C:\Program Files (x86)\NSIS\Bin" | Out-File -FilePath "$env:GITHUB_PATH" -Append
-          echo "C:\Program Files (x86)\NSIS" | Out-File -FilePath "$env:GITHUB_PATH" -Append
-
-          $env:PATH += ";C:\Program Files (x86)\NSIS\Bin;C:\Program Files (x86)\NSIS"
-          Write-Host "PATH updated to include NSIS."
-          ls "C:\Program Files (x86)\NSIS\"
-          ls "C:\Program Files (x86)\NSIS\Bin\"
-
-          rm .\build\bin\*installer.exe
-
-          ls .\build\bin\
-
-          # Native exit codes don't fail a PowerShell step on their own, so check each one
-          function Sign-And-Verify($file) {
-              ossign.exe -t pecoff $file -o $file
-              if ($LASTEXITCODE -ne 0) { Write-Error "Signing $file failed"; exit 1 }
-              # verify exits 1 on a broken signature, 2 if signed with a test-mode certificate
-              ossign.exe verify $file
-              if ($LASTEXITCODE -ne 0) { Write-Error "Verifying $file failed (exit $LASTEXITCODE)"; exit 1 }
-          }
-
-          Sign-And-Verify build\bin\excaliapp.exe
-
-          makensis.exe "-DARG_WAILS_AMD64_BINARY=..\..\bin\excaliapp.exe" ".\build\windows\installer\project.nsi"
-          if ($LASTEXITCODE -ne 0) { Write-Error "makensis failed"; exit 1 }
-
-          # Sign the installer too, so SmartScreen sees a signed download
-          Sign-And-Verify build\bin\excaliapp-amd64-installer.exe
-
-          ls .\build\bin\
-      
 
       - name: Create release
         uses: softprops/action-gh-release@v3
